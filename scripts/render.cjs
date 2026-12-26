@@ -97,8 +97,22 @@ async function run(opt) {
     pipe.stdin.on('error',fail);
     for(let i=0;i<frames;i++) {
       if(problem)throw problem;
-      await page.evaluate(async n=>{await window.film.render(n);},Math.floor(i*src.fps/fps));
-      const {data}=await session.send('Page.captureScreenshot',{format:'jpeg',quality:96,fromSurface:true, captureBeyondViewport:false});
+      // Capture the actual drawing buffer. A physical browser window can be
+      // smaller than the requested viewport, especially on portrait projects.
+      let data=await page.evaluate(async n=>{
+        const film=window.film;
+        await film.render(n);
+        const canvas=film.sourceCanvas;
+        if(!canvas)return null;
+        if(canvas.width!==film.size[0] || canvas.height!==film.size[1])
+          throw Error('画布像素尺寸与分镜计划不一致');
+        return canvas.toDataURL('image/jpeg',.96).split(',')[1];
+      },Math.floor(i*src.fps/fps));
+      // Multi-layer HTML scenes can leave sourceCanvas unset.
+      if(!data)({data}=await session.send('Page.captureScreenshot',{
+        format:'jpeg', quality:96, fromSurface:true, captureBeyondViewport:true,
+        clip:{x:0, y:0, width:src.size[0], height:src.size[1], scale:1}
+      }));
       if(problem)throw problem;
       await new Promise((resolve,reject)=>pipe.stdin.write(Buffer.from(data,'base64'),err=>err?reject(err):resolve()));
     }

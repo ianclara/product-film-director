@@ -189,6 +189,6 @@ const ready=Promise.all(Object.entries(images).map(async ([id,path])=>{
  }
 });
 ready.catch(fail);
-window.film={size:p.size,frames:N,fps:F,ready,picture,hasAudio:Boolean(audio),render:n=>draw(n,true)};
+window.film={size:p.size,frames:N,fps:F,ready,picture,sourceCanvas:canvas,hasAudio:Boolean(audio),render:n=>draw(n,true)};
 </script>
 </html>
