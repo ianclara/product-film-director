@@ -1,0 +1,17 @@
+# Keep local renders and inputs out of source control.
+demo/
+example-*/
+rehearsal-*/
+output/
+node_modules/
+__pycache__/
+*.pyc
+.env
+.env.*
+.DS_Store
+*.mp4
+*.mov
+*.wav
+*.m4a
+*.mp3
+*.zip

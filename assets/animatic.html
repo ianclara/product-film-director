@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>动态分镜</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0e1016;color:#f3f4fa;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}button,input{font:inherit;color:inherit;cursor:pointer}button{border:none;background:none;text-align:left}button:focus-visible,input:focus-visible{outline:3px solid #b9b4ff;outline-offset:3px}
+main{max-width:1550px;margin:0 auto;padding:24px 4vw}header,footer,.line{display:flex;gap:16px;align-items:center;justify-content:space-between}header{padding:0 0 21px}h1{font-size:clamp(19px,2vw,30px);margin:3px 0 0;letter-spacing:-.04em}small{color:#b7bacc}strong{color:#c1bbff;font:600 12px ui-monospace,monospace;letter-spacing:.16em}output{font:14px ui-monospace,monospace;font-variant-numeric:tabular-nums}
+section{display:grid;grid-template-columns:minmax(0,1fr) minmax(225px,25%);gap:25px}.viewer{display:flex;align-items:center;justify-content:center;background:#040509;overflow:hidden;min-width:0}canvas{display:block;width:100%;max-height:62vh;object-fit:contain;cursor:pointer}aside{display:flex;flex-direction:column;min-height:0;max-height:62vh}#list{overflow:auto;scrollbar-width:thin;margin-top:12px}#list button{display:block;width:100%;border-top:1px solid #2b2f3c;color:#d0d3e2;padding:14px 12px}#list button.current{color:#fff;background:#262941;border-left:3px solid #a7a0ff;padding-left:9px}#list em{display:block;font:12px ui-monospace,monospace;color:#a9acc3;margin-bottom:5px}#list span{font-weight:600;overflow-wrap:anywhere}
+footer{margin:16px 0}#play{min-width:77px;padding:9px 15px;border-radius:10px;background:#bff171;color:#172006;font-weight:bold;text-align:center}#play:disabled{opacity:.5}input{accent-color:#b2abff;min-width:40px;flex:1}#readout{display:grid;gap:12px;grid-template-columns:1.1fr 1fr 1fr;border-top:1px solid #333745;padding-top:17px}#readout p{margin:6px 0 0;overflow-wrap:anywhere}#readout small{font-weight:600;color:#a8aeca}#time{white-space:nowrap}#status{max-width:42%;text-align:right}#status.err{color:#ff977c}
+@media(max-width:790px){main{padding:16px}section{display:flex;flex-direction:column-reverse;gap:11px}aside{max-height:125px}#list{display:flex;margin-top:4px}#list button{flex:0 0 158px;height:70px;padding:8px;font-size:13px;overflow:hidden}#list span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#readout{grid-template-columns:1fr}footer{gap:9px}#time{font-size:12px}header{gap:8px}#play{min-width:54px;padding:9px}small{font-size:12px}.line{display:none}}
+html.render main,html.render section,html.render .viewer{display:block;padding:0;margin:0;width:100%;height:100%;max-width:none}html.render body{overflow:hidden}html.render header,html.render aside,html.render footer,html.render #readout{display:none}html.render canvas{width:100vw;height:100vh;max-height:none}
+h1{overflow-wrap:anywhere}header>div{min-width:0}#status{flex-shrink:0}.line{font-size:13px}#index{font-size:12px;color:#c1c6d7}
+@media(max-width:790px){.line{display:flex}#list button{flex-basis:33.333%;min-width:92px;height:60px;padding:6px}#list button.current{padding-left:3px}#list em{font-size:11px}header{padding-bottom:10px}header>div{flex:1}#list{scrollbar-width:thin}canvas{max-height:55vh}}
+</style>
+<main>
+<header><div><strong>ANIMATIC</strong><h1 id="title"></h1></div><small id="status" role="status">载入素材</small></header>
+<section>
+<div class="viewer"><canvas id="art" role="img" aria-label="动态分镜预览"></canvas></div>
+<aside><div class="line"><b>镜头</b><output id="index"></output></div><div id="list"></div></aside>
+</section>
+<footer><button id="play" disabled>播放</button><input type="range" min="0" value="0" id="scrub" aria-label="预览进度"><output id="time"></output></footer>
+<div id="readout"><div><small>目标与动作</small><p id="action"></p></div><div><small>运镜与衔接</small><p id="camera"></p></div><div><small>声音提示</small><p id="cue"></p></div></div>
+</main>
+<script type="application/json" id="payload">/*PLAN_DATA*/</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const {plan:p,images,audio}=JSON.parse($('payload').textContent);
+const output=new URLSearchParams(location.search).has('render');
+const picture=output&&new URLSearchParams(location.search).has('picture');
+if(output)document.documentElement.classList.add('render');
+const canvas=$('art'),ctx=canvas.getContext('2d'),[W,H]=p.size;
+const m=Math.min(W,H),portrait=W<H,media=new Map(),song=audio&&!output?new Audio(audio):null;
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const S=p.shots,N=p.frames,F=p.fps;
+canvas.width=W;canvas.height=H;
+$('title').textContent=p.title;document.title=p.title+' · 动态分镜';$('scrub').max=N-1;
+const font='-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif';
+const customPaint=/*SHOT_PAINTER*/;
+function panel(x,y,w,h,r,c){
+ ctx.fillStyle=c;ctx.beginPath();ctx.roundRect(x,y,w,h,Math.min(w/2,h/2,r));ctx.fill();
+}
+function label(t,x,y,sz,max,col,weight=650,align='center'){
+ ctx.font=weight+' '+sz+'px '+font;
+ const l=ctx.measureText(t).width;
+ if(l>max)ctx.font=weight+' '+Math.max(1,sz*max/l)+'px '+font;
+ ctx.fillStyle=col;ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillText(t,x,y);
+}
+function card(id,x,y,w,h,a,rot,sx=1){
+ const img=media.get(id),index=Object.keys(p.sources).indexOf(id),src=p.sources[id];
+ const col=['#b7a5fc','#e9a381','#a5decc','#b2c7fc'][Math.max(0,index)%4];
+ ctx.save();ctx.translate(x,y);ctx.rotate(rot);ctx.scale(Math.max(.003,a*sx),Math.max(.003,a));
+ if(img){
+   const k=Math.min(w/img.naturalWidth,h/img.naturalHeight);
+   w=img.naturalWidth*k;h=img.naturalHeight*k;
+ }
+ ctx.shadowBlur=m*.037;ctx.shadowOffsetY=m*.028;ctx.shadowColor='#090a294a';
+ panel(-w/2,-h/2,w,h,.038*m,img?'#fff':col);ctx.shadowColor='transparent';
+ if(img)ctx.drawImage(img,-w/2,-h/2,w,h);
+ else{
+   const u=Math.min(w,h);
+   ctx.save();ctx.clip();ctx.translate(0,-h*.066);ctx.rotate(-.27+index*.28);
+   panel(-u*.25,-u*.28,u*.51,u*.55,u*.13,'#181831');
+   panel(-u*.16,-u*.19,u*.34,u*.33,u*.17,col);
+   panel(-u*.063,-u*.078,u*.14,u*.14,u*.07,'#181831');ctx.restore();
+   label(src?src.note:'待核画面',0,h*.366,m*.036,w*.81,'#16192a',630);
+ }
+ ctx.restore();
+}
+function paint(i,n,freeze){
+ const s=S[i],u=freeze ? .77:(n-s.start)/Math.max(1,s.end-s.start-1);
+ const q=1-(1-Math.min(1,u*1.85))**3;
+ const bg=s.tone==='brand'?'#4036b9':s.tone==='ink'?'#13172a':'#f2f3f9';
+ const fg=s.tone==='light'?'#15172c':'#ffffff';
+ ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+ let custom=false;
+ if(customPaint){
+  ctx.save();
+  try{
+   const result=customPaint({ctx,W,H,shot:s,i,plan:p,media,n,frame:n-s.start,u,freeze,fps:F});
+   if(typeof result!=='boolean')throw Error('paintShot 应同步返回 true 或 false · '+s.id);
+   custom=result;
+  }finally{ctx.restore()}
+ }
+ if(picture){
+   if(!custom||s.pending)throw Error('净画面缺少自定义画面或已登记依据 · '+s.id);
+   return;
+ }
+ if(custom){
+  const badge=s.pending?'待核':s.sources.some(k=>p.sources[k].kind==='concept')?'创意演绎':'素材预演';
+  panel(.035*m,.036*m,.51*m,.056*m,.012*m,'#0e1016de');
+  label('ANIMATIC   /   '+s.id+'    ·    '+badge,.055*m,.064*m,.026*m,.46*m,'white',650,'left');
+  ctx.fillStyle='#a69afc';ctx.fillRect(0,H-m*.009,W*(n+1)/N,m*.009);
+  return;
+ }
+ const keys=s.sources.length?s.sources:[null];
+ const flags=new Set(keys.filter(k=>!media.has(k)).map(()=> '示意占位'));
+ for(const k of keys)if(k&&p.sources[k].kind==='concept')flags.add('创意演绎');
+ if(s.pending)flags.add('待核');
+ label('ANIMATIC    /    '+s.id,W*.048,H*.067,.028*m,W*.43,fg,600,'left');
+ label([...flags].join(' · ')||'素材预演',W*.952,H*.067,.028*m,W*.44,fg,500,'right');
+ label(s.copy||s.intent,W*.5,H*(.218+.019*(1-q)),m*(portrait ? .084:.094),W*.875,fg,720);
+ const t=s.move==='flip'?(1-Math.cos(Math.PI*Math.min(1,u/.70)))*.5:0;
+ const ids=s.move==='flip'?[keys[t>=.5?keys.length-1:0]]:keys;
+ const cols=Math.min(ids.length,portrait?2:Math.ceil(Math.sqrt(ids.length*W/H)));
+ const rows=Math.ceil(ids.length/cols),cw=W*.89/cols,ch=H*.55/rows;
+ const push=s.move==='push' ? .82+.18*u:s.move==='pull'?1-.23*u:1;
+ for(let k=0;k<ids.length;k++){
+  const row=Math.floor(k/cols),rowCount=Math.min(cols,ids.length-row*cols);
+  const a=k%cols-(rowCount-1)/2,d=s.move==='fan'?(.16+.84*q):1;
+  const x=W*.5+cw*a*d+(s.move==='slide'?(1-q)*W*.69:0);
+  const y=H*.614+ch*(row-(rows-1)/2)*d;
+  card(ids[k],x,y,cw*.93,ch*.92,push,s.move==='fan'?a*.074*(1-.66*q):0,Math.abs(Math.cos(Math.PI*t)));
+ }
+ ctx.fillStyle=s.tone==='light'?'#4741bc':'#c9fb83';ctx.fillRect(0,H-m*.011,W*(n+1)/N,m*.011);
+}
+let frame=0,current=-1,playing=false,base=0,raf=0;
+const buttons=S.map((s,i)=>{
+ const b=document.createElement('button'),at=document.createElement('em'),msg=document.createElement('span');
+ at.textContent=s.id+'  /  '+(s.start/F).toFixed(2)+'s';msg.textContent=s.copy||s.intent;
+ b.append(at,msg);b.onclick=()=>seek(s.start);$('list').appendChild(b);return b;
+});
+function draw(n,explicit=false){
+ frame=Math.min(N-1,Math.max(0,Math.floor(n)));
+ const i=S.findIndex(s=>frame<s.end),s=S[i];
+ paint(i,frame,!explicit&&reduced.matches);
+ if(output)return;
+ if(i!==current){
+   current=i;buttons.forEach((btn,k)=>btn.classList.toggle('current',k===i));
+   const list=$('list'),btn=buttons[i],r=btn.getBoundingClientRect(),v=list.getBoundingClientRect();
+   if(r.bottom>v.bottom||r.top<v.top)list.scrollTop+=r.top-v.top;
+   if(r.right>v.right||r.left<v.left)list.scrollLeft+=r.left-v.left;
+   const state=s.pending?'待核':s.sources.some(k=>p.sources[k].kind==='concept')?'创意演绎':'素材预演';
+   $('index').textContent=state+' · '+(i+1)+' / '+S.length;
+   $('action').textContent=s.intent+' · '+s.action;
+   $('camera').textContent=[s.camera||s.move,s.exit].filter(Boolean).join(' → ');
+ }
+ $('cue').textContent=p.cues.filter(c=>c.frame<=frame&&frame<Math.max(c.end,c.frame+F*.3))
+  .map(c=>c.track.toUpperCase()+' / '+c.label).join(' · ')||'—';
+ $('time').textContent=((frame===N-1?N:frame)/F).toFixed(2)+' / '+(N/F).toFixed(2)+' s';
+ $('scrub').value=frame;
+}
+function seek(n){
+ draw(n);base=performance.now()-1000*frame/F;
+ if(song&&song.readyState)song.currentTime=frame/F;
+}
+function tick(){
+ const now=(performance.now()-base)/1000;
+ const t=song&&!song.paused&&!song.ended?song.currentTime:now;
+ draw(t*F);
+ if(t>=N/F){stop();draw(N-1);return}
+ if(playing)raf=requestAnimationFrame(tick);
+}
+function stop(){playing=false;cancelAnimationFrame(raf);if(song)song.pause();$('play').textContent='播放'}
+async function toggle(){
+ if(playing){stop();return}
+ if(frame===N-1)seek(0);
+ playing=true;$('play').textContent='暂停';
+ if(song&&frame/F<song.duration){
+  song.currentTime=frame/F;
+  try{await song.play()}catch(e){stop();$('status').textContent='声音播放失败，请检查文件';return}
+ }
+ base=performance.now()-1000*frame/F;if(playing)tick();
+}
+function fail(e){$('status').className='err';$('status').textContent='预演失败 · '+e.message}
+const ready=Promise.all(Object.entries(images).map(async ([id,path])=>{
+ const img=new Image();img.src=path;
+ try{await img.decode()}catch(e){throw Error('图片无法解码 '+id)}
+ media.set(id,img);
+}).concat(song?[new Promise((resolve,reject)=>{
+ if(song.readyState>=1)resolve();
+ song.onloadedmetadata=resolve;song.onerror=()=>reject(Error('音频无法解码'));
+})]:[])).then(async()=>{
+ await document.fonts.ready;
+ if(picture){
+  for(const s of S){draw(s.start,true);draw(s.end-1,true)}
+ }
+ draw(0,output);
+ const differs=song&&Math.abs(song.duration-N/F)>.10;
+ $('status').textContent=(song?(differs?'混音长度与计划不同':'已载入混音'):'静音预演')+' · '+F+' fps'+(p.pending.length?' · '+p.pending.length+' 镜待核':'');
+ if(!output){
+  $('play').disabled=false;$('play').onclick=canvas.onclick=toggle;$('scrub').oninput=e=>seek(+e.target.value);
+  addEventListener('keydown',e=>{
+   if(e.target.tagName==='BUTTON'&&(e.key==='Enter'||e.key===' '))return;
+   if(e.key===' '||e.key==='Enter'){e.preventDefault();toggle()}
+   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();stop();seek(frame+(e.key==='ArrowRight'?1:-1))}
+  });
+ }
+});
+ready.catch(fail);
+window.film={size:p.size,frames:N,fps:F,ready,picture,hasAudio:Boolean(audio),render:n=>draw(n,true)};
+</script>
+</html>

@@ -1,0 +1,131 @@
+{
+  "title": "一枚旋钮，三种版式",
+  "audience": "想快速比较三种视觉方案的设计师",
+  "goal": "看清同一份输入如何展开为三种版式",
+  "fps": 30,
+  "size": [
+    1920,
+    1080
+  ],
+  "bpm": 120,
+  "sources": {
+    "brief": {
+      "kind": "concept",
+      "note": "蓝色旋钮，用几何形体演示输入"
+    },
+    "wide": {
+      "kind": "concept",
+      "note": "主视觉"
+    },
+    "macro": {
+      "kind": "concept",
+      "note": "结构特写"
+    },
+    "guide": {
+      "kind": "concept",
+      "note": "用法说明"
+    }
+  },
+  "shots": [
+    {
+      "id": "01",
+      "beats": 4,
+      "copy": "One input.",
+      "intent": "记住原始产品的外形",
+      "action": "原图由小到大，视线落在轮廓",
+      "camera": "正面缓推",
+      "exit": "保持原图中心",
+      "sources": [
+        "brief"
+      ],
+      "move": "push",
+      "tone": "light"
+    },
+    {
+      "id": "02",
+      "beats": 3,
+      "copy": "Pick a direction.",
+      "intent": "看懂选择动作",
+      "action": "点击风格按钮，旋钮转向，右侧背景切换为浅蓝色",
+      "camera": "靠近旋钮侧面的沟槽",
+      "exit": "从有纹理的边缘接到特写",
+      "sources": [
+        "brief",
+        "macro"
+      ],
+      "move": "flip",
+      "tone": "ink"
+    },
+    {
+      "id": "03",
+      "beats": 5,
+      "copy": "Three treatments.",
+      "intent": "比较三种版式",
+      "action": "从一张卡片向两侧展开",
+      "camera": "拉远",
+      "exit": "收拢为一个系列",
+      "sources": [
+        "wide",
+        "macro",
+        "guide"
+      ],
+      "move": "fan",
+      "tone": "brand"
+    },
+    {
+      "id": "04",
+      "seconds": 2,
+      "copy": "One collection.",
+      "intent": "记住结果",
+      "action": "三张图停稳，品牌落位由正式稿承担",
+      "camera": "固定",
+      "exit": "收尾",
+      "sources": [
+        "wide",
+        "macro",
+        "guide"
+      ],
+      "move": "hold",
+      "tone": "light"
+    }
+  ],
+  "cues": [
+    {
+      "track": "vo",
+      "shot": "01",
+      "offset": 6,
+      "frames": 29,
+      "label": "One input."
+    },
+    {
+      "track": "sfx",
+      "shot": "02",
+      "offset": 16,
+      "label": "选择落位"
+    },
+    {
+      "track": "music",
+      "frame": 98,
+      "frames": 7,
+      "label": "留出空隙"
+    },
+    {
+      "track": "sfx",
+      "shot": "03",
+      "label": "低击，三张图展开"
+    },
+    {
+      "track": "vo",
+      "frame": 111,
+      "frames": 51,
+      "label": "Three treatments."
+    },
+    {
+      "track": "vo",
+      "shot": "04",
+      "offset": 4,
+      "frames": 33,
+      "label": "One collection."
+    }
+  ]
+}
